@@ -651,6 +651,51 @@ fn imported() void = {
 
 };
 
+fn const_bindings() void = {
+	let failures = [
+		"fn test() void = {const x = 1; x = 2;};",
+		"fn test() void = {const x = 1; x += 2;};",
+		"fn test() void = {static const x = 1; x = 2;};",
+		"fn test() void = {const x = 1, y = 2; y = 3;};",
+		"fn test() void = {const (x, y) = (1, 2); x = 3;};",
+		"fn test() void = {const (x, y) = (1, 2); y = 3;};",
+		"fn test() void = {static const (x, y) = (1, 2); x = 3;};",
+		"fn test() void = {for (const i = 0; i < 3; i += 1) void;};",
+		"fn test() void = {for (const i = 0, j = 0; i < 3) j = 1;};",
+		"fn test() void = {for (const x .. [1, 2]) x = 3;};",
+		"fn test() void = {let a = [1, 2]; for (const p &.. a) p = &a[0];};",
+		"fn test() void = {for (const (x, y) .. [(1, 2)]) y = 3;};",
+		"fn test() void = {let v: (int | void) = 1; if (const i: int = v) i = 2;};",
+		"const x: int = 1; fn test() void = { x = 2; };",
+		"fn test() void = { x = 2; }; const x: int = 1;",
+		"use testmod; fn test() void = { testmod::c_global = 2; };",
+		"use t = testmod; fn test() void = { t::c_global = 2; };",
+		"use testmod::{c_global}; fn test() void = { c_global = 2; };",
+		"use testmod::*; fn test() void = { c_global = 2; };",
+	];
+
+	for (let i = 0z; i < len(failures); i += 1) {
+		compile(status::CHECK, failures[i])!;
+	};
+
+	let pass = [
+		"fn test() void = {let x = 1; x = 2;};",
+		"fn test() void = {const x = 1; { let x = 2; x = 3; };};",
+		"fn test() void = {let (x, y) = (1, 2); x = 3; y = 4;};",
+		"fn test() void = {for (let i = 0; i < 3; i += 1) void;};",
+		"fn test() void = {for (let x .. [1, 2]) x = 3;};",
+		"fn test() void = {let a = [1, 2]; for (const p &.. a) *p = 3;};",
+		"fn test() void = {let x = 1; const p = &x; *p = 2;};",
+		"fn test() void = {let v: (int | void) = 1; if (let i: int = v) i = 2;};",
+		"let x: int = 1; fn test() void = { x = 2; };",
+		"use testmod; fn test() void = { testmod::v_global = 2; };",
+	];
+
+	for (let i = 0z; i < len(pass); i += 1) {
+		compile(status::SUCCESS, pass[i])!;
+	};
+};
+
 export fn main() void = {
 	constants();
 	local_constants();
@@ -659,4 +704,5 @@ export fn main() void = {
 	imported();
 	hosted_main();
 	complete_graph();
+	const_bindings();
 };

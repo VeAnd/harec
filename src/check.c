@@ -1366,6 +1366,7 @@ create_unpack_bindings(struct context *ctx,
 	const struct location loc,
 	const struct ast_binding_names *names,
 	bool is_static,
+	bool is_const,
 	struct expression_binding *binding)
 {
 	type = type_dealias(ctx, type);
@@ -1392,16 +1393,19 @@ create_unpack_bindings(struct context *ctx,
 					sizeof(struct binding_unpack));
 				unpack = unpack->next;
 			}
+			struct scope_object *obj;
 			if (is_static) {
 				// Generate a static declaration ident
-				unpack->object = scope_insert(ctx->scope, O_DECL,
+				obj = scope_insert(ctx->scope, O_DECL,
 					intern_generated(ctx, "static.%d"),
 					names->name, type_tuple->type, NULL);
 			} else {
-				unpack->object = scope_insert(ctx->scope,
-					O_BIND, names->name, names->name,
+				obj = scope_insert(ctx->scope, O_BIND,
+					names->name, names->name,
 					type_tuple->type, NULL);
 			}
+			obj->is_const = is_const;
+			unpack->object = obj;
 			unpack->offset = type_tuple->offset;
 		}
 
@@ -1502,7 +1506,8 @@ check_expr_binding(struct context *ctx,
 		if (abinding->names.next != NULL) {
 			if (!create_unpack_bindings(ctx, type,
 					abinding->initializer->loc, &abinding->names,
-					abinding->is_static, binding)) {
+					abinding->is_static, abinding->is_const,
+					binding)) {
 				mkerror(expr);
 			}
 		} else if (abinding->names.name != NULL) {
@@ -2329,13 +2334,16 @@ check_expr_for_each(struct context *ctx,
 	}
 	if (abinding->names.next != NULL) {
 		if (!create_unpack_bindings(ctx, var_type, initializer->loc,
-				&abinding->names, abinding->is_static, &binding->binding)) {
+				&abinding->names, abinding->is_static,
+				abinding->is_const, &binding->binding)) {
 			mkerror(binding);
 		
 		};
 	} else if (abinding->names.name != NULL) {
-		binding->binding.object = scope_insert(ctx->scope, O_BIND,
+		struct scope_object *obj = scope_insert(ctx->scope, O_BIND,
 			abinding->names.name, abinding->names.name, var_type, NULL);
+		obj->is_const = abinding->is_const;
+		binding->binding.object = obj;
 	}
 
 	if (binding_type != NULL && !type_is_assignable(ctx, var_type, initializer_result)) {
@@ -2576,9 +2584,11 @@ check_expr_if_let(struct context *ctx,
 	// Process true branch w/binding and a new scope
 	scope_push(&ctx->scope, SCOPE_IF);
 	if (abinding->names.name != NULL) {
-		expr->_if.object = scope_insert(ctx->scope, O_BIND,
+		struct scope_object *obj = scope_insert(ctx->scope, O_BIND,
 			abinding->names.name, abinding->names.name,
 			type, NULL);
+		obj->is_const = abinding->is_const;
+		expr->_if.object = obj;
 	}
 
 	struct match_context mctx = {0};
@@ -4495,6 +4505,7 @@ end:;
 	struct ident *name = mkident(ctx, obj->name, NULL);
 	obj->otype = O_DECL;
 	obj->type = type;
+	obj->is_const = decl->is_const;
 	if (decl->threadlocal) {
 		obj->flags |= SO_THREADLOCAL;
 	}
@@ -4510,6 +4521,7 @@ end:;
 			.type = type,
 			.value = value,
 			.threadlocal = obj->idecl->decl.global.threadlocal,
+			.is_const = obj->idecl->decl.global.is_const,
 		}
 	});
 }
@@ -4932,6 +4944,7 @@ load_import(struct context *ctx, const struct ast_decls *defines,
 			struct scope_object *new = scope_insert(scope,
 				obj->otype, obj->ident, member->name, obj->type, NULL);
 			new->flags = obj->flags;
+			new->is_const = obj->is_const;
 			if (obj->otype != O_TYPE
 					|| type_dealias(ctx, obj->type)->storage
 						!= STORAGE_ENUM) {
@@ -4978,6 +4991,7 @@ load_import(struct context *ctx, const struct ast_decls *defines,
 			new = scope_insert(scope, obj->otype, obj->ident,
 				obj->name, obj->type, NULL);
 			new->flags = obj->flags;
+			new->is_const = obj->is_const;
 		}
 
 		struct ident *name;
@@ -5005,6 +5019,7 @@ load_import(struct context *ctx, const struct ast_decls *defines,
 		new = scope_insert(scope, obj->otype, obj->ident, name,
 			obj->type, NULL);
 		new->flags = obj->flags;
+		new->is_const = obj->is_const;
 	}
 }
 

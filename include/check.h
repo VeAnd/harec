@@ -60,6 +60,7 @@ struct global_decl {
 	const struct type *type;
 	struct expression *value; // EXPR_LITERAL
 	bool threadlocal;
+	bool is_const;
 };
 
 enum decl_type {

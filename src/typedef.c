@@ -405,7 +405,7 @@ emit_decl_global(const struct declaration *decl, FILE *out)
 	if (decl->global.threadlocal) {
 		xfprintf(out, "@threadlocal ");
 	}
-	xfprintf(out, "let ");
+	xfprintf(out, decl->global.is_const ? "const " : "let ");
 	xfprintf(out, "%s: ", ident);
 	emit_type(decl->global.type, out);
 	xfprintf(out, ";\n");

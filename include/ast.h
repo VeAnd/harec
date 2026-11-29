@@ -386,6 +386,7 @@ struct ast_expression {
 struct ast_global_decl {
 	const char *symbol;
 	bool threadlocal;
+	bool is_const;
 	struct ident *ident;
 	struct ast_type *type;
 	struct ast_expression *init;

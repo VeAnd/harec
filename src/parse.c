@@ -1789,9 +1789,12 @@ static void parse_for_predicate(struct lexer *lexer,
 	struct ast_expression_for *for_exp)
 {
 	struct token tok = {0};
+	bool is_const = false;
 
 	switch (lex(lexer, &tok)) {
 	case T_CONST:
+		is_const = true;
+		break;
 	case T_LET:
 		break;
 	default:
@@ -1808,6 +1811,7 @@ static void parse_for_predicate(struct lexer *lexer,
 
 		bool for_kind_found = false;
 		while (true) {
+			binding->is_const = is_const;
 			switch (lex(lexer, &tok)) {
 			case T_NAME:
 				binding->names.name =
@@ -2510,6 +2514,7 @@ parse_global_decl(struct lexer *lexer, enum lexical_token mode,
 {
 	struct token tok = {0};
 	assert(mode == T_LET || mode == T_CONST || mode == T_DEF);
+	decl->is_const = mode == T_CONST;
 	decl->ident = parse_identifier(lexer, NULL, NULL);
 	switch (lex(lexer, &tok)) {
 	case T_COLON:

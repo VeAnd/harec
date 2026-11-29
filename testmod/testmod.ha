@@ -59,3 +59,6 @@ export type padding_embed = struct {
 	},
 	_: u32,
 };
+
+export const c_global: int = 1;
+export let v_global: int = 1;
