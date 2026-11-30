@@ -696,6 +696,53 @@ fn const_bindings() void = {
 	};
 };
 
+fn const_contents() void = {
+	let failures = [
+		"fn test() void = {const x = [1, 2]; x[0] = 3;};",
+		"fn test() void = {const x = [1, 2]; x[1] += 3;};",
+		"fn test() void = {const x = [1, 2]; x[0..1] = [3];};",
+		"fn test() void = {const x = [[1], [2]]; x[0][0] = 3;};",
+		"type s = struct { a: int, b: [2]int }; fn test() void = {const x = s { ... }; x.a = 1;};",
+		"type s = struct { a: int, b: [2]int }; fn test() void = {const x = s { ... }; x.b[0] = 1;};",
+		"fn test() void = {const x = (1, 2); x.0 = 3;};",
+		"fn test() void = {let a = [1, 2]; const x: []int = a[..]; x[0] = 3;};",
+		"fn test() void = {let a = [1, 2]; const x: []int = a[..]; x[..] = [3, 4];};",
+		"fn test() void = {let a = [1, 2]; const x: []int = a[..]; x[..][0] = 3;};",
+		"fn test() void = {let a = [1, 2]; const x: [][]int = [a[..]]; x[0][0] = 3;};",
+		"type s = struct { b: []int }; fn test() void = {const x = s { b = [] }; x.b[0] = 1;};",
+		"fn test() void = {const x: []int = []; append(x, 1)!;};",
+		"fn test() void = {const x: []int = []; static append(x, 1)!;};",
+		"fn test() void = {const x: []int = [1]; insert(x[0], 1)!;};",
+		"fn test() void = {const x: []int = [1]; delete(x[0]);};",
+		"fn test() void = {const x: []int = [1]; delete(x[..]);};",
+		"fn test() void = {const x: [][]int = [[1]]; append(x[0], 1)!;};",
+		"type s = struct { b: []int }; fn test() void = {const x = s { b = [] }; append(x.b, 1)!;};",
+		"const x: [2]int = [1, 2]; fn test() void = { x[0] = 3; };",
+		"const x: []int = [1, 2]; fn test() void = { x[0] = 3; };",
+	];
+
+	for (let i = 0z; i < len(failures); i += 1) {
+		compile(status::CHECK, failures[i])!;
+	};
+
+	let pass = [
+		"fn test() void = {let x = [1, 2]; x[0] = 3; x[0..1] = [4];};",
+		"fn test() void = {let x = (1, 2); x.0 = 3;};",
+		"fn test() void = {let a = [1, 2]; const x = &a; x[0] = 3; x[0..1] = [4]; *x = [5, 6];};",
+		"type s = struct { a: int }; fn test() void = {let v = s { a = 1 }; const x = &v; x.a = 2;};",
+		"type s = struct { p: *int }; fn test() void = {let a = 1; const x = s { p = &a }; *x.p = 2;};",
+		"type s = struct { a: int }; fn test() void = {let v = s { a = 1 }; const x: []*s = [&v]; x[0].a = 2;};",
+		"fn test() void = {let a: []int = []; const x = &a; append(x, 1)!; insert(x[0], 2)!; delete(x[0]); delete(x[..]);};",
+		"fn test() void = {const x: []int = [1]; let y = x; y[0] = 2; const n = len(x[..]) + x[0]: size;};",
+		"fn test() void = {const x = [1, 2]; let y: []int = x[..]; y[0] = 3; let p = &x[0]; *p = 4;};",
+		"type s = struct { b: *[]int }; fn test() void = {let a: []int = []; const x = s { b = &a }; append(x.b, 1)!;};",
+	];
+
+	for (let i = 0z; i < len(pass); i += 1) {
+		compile(status::SUCCESS, pass[i])!;
+	};
+};
+
 export fn main() void = {
 	constants();
 	local_constants();
@@ -705,4 +752,5 @@ export fn main() void = {
 	hosted_main();
 	complete_graph();
 	const_bindings();
+	const_contents();
 };

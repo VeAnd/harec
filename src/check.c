@@ -740,6 +740,65 @@ check_expr_alloc(struct context *ctx,
 	expr->result = type_store_lookup_tagged(ctx, aexpr->loc, &tagged);
 }
 
+// Reports an error if writing to expr would change a constant: either the
+// binding itself, or a member, element or slice element reached from it. A
+// pointer ends the chain, since the object it points to is not part of the
+// constant.
+static bool
+check_not_const(struct context *ctx,
+	const struct expression *expr,
+	const struct location loc,
+	struct expression *result)
+{
+	for (;;) {
+		const struct expression *base = NULL;
+		switch (expr->type) {
+		case EXPR_ACCESS:
+			switch (expr->access.type) {
+			case ACCESS_IDENTIFIER:
+				if (!expr->access.object->is_const) {
+					return true;
+				}
+				error(ctx, loc, result,
+					"Cannot modify constant '%s'",
+					expr->access.object->name->name);
+				return false;
+			case ACCESS_INDEX:
+				base = expr->access.array;
+				break;
+			case ACCESS_FIELD:
+				base = expr->access._struct;
+				break;
+			case ACCESS_TUPLE:
+				base = expr->access.tuple;
+				break;
+			}
+			break;
+		case EXPR_SLICE:
+			base = expr->slice.object;
+			break;
+		case EXPR_CAST:
+			expr = expr->cast.value;
+			continue;
+		case EXPR_TUPLE:
+			for (const struct expression_tuple *item = &expr->tuple;
+					item; item = item->next) {
+				if (!check_not_const(ctx, item->value, loc,
+						result)) {
+					return false;
+				}
+			}
+			return true;
+		default:
+			return true;
+		}
+		if (type_dealias(ctx, base->result)->storage == STORAGE_POINTER) {
+			return true;
+		}
+		expr = base;
+	}
+}
+
 static void
 check_expr_append_insert(struct context *ctx,
 	const struct ast_expression *aexpr,
@@ -796,6 +855,12 @@ check_expr_append_insert(struct context *ctx,
 				SO_FOR_EACH_SUBJECT) {
 		error(ctx, aexpr->append.object->loc, expr,
 			"Cannot %s the subject of for-each loop", exprtype_name);
+	}
+	// through a pointer, the slice is not part of the binding
+	if (type_dealias(ctx, sltypename)->storage != STORAGE_POINTER
+			&& !check_not_const(ctx, object,
+				aexpr->append.object->loc, expr)) {
+		return;
 	}
 	sltype = check_autodereference(ctx, aexpr->append.object->loc, sltypename);
 	sltype = type_dealias(ctx, sltype);
@@ -1037,16 +1102,9 @@ check_expr_assign(struct context *ctx,
 	struct expression *object = xcalloc(1, sizeof(struct expression));
 	check_expression(ctx, aexpr->assign.object, object, NULL);
 
-    if (aexpr->assign.object->type == EXPR_ACCESS
-            && aexpr->assign.object->access.type == ACCESS_IDENTIFIER) {
-        struct scope_object *assigned = scope_lookup(ctx->scope,
-            aexpr->assign.object->access.ident);
-        if (assigned != NULL && assigned->is_const) {
-            error(ctx, aexpr->assign.object->loc, expr,
-                "Cannot assign to constant");
-            return;
-        }
-    }
+	if (!check_not_const(ctx, object, aexpr->assign.object->loc, expr)) {
+		return;
+	}
 	check_expression(ctx, aexpr->assign.value, value, object->result);
 
 	if (object->type == EXPR_LITERAL
@@ -2037,6 +2095,12 @@ check_expr_delete(struct context *ctx,
 			error(ctx, aexpr->delete.expr->loc, expr,
 				"Deleted expression must be slicing or indexing expression");
 		}
+		return;
+	}
+	if (type_dealias(ctx, otype)->storage != STORAGE_POINTER
+			&& !check_not_const(ctx, dexpr->type == EXPR_SLICE
+				? dexpr->slice.object : dexpr->access.array,
+				aexpr->delete.expr->loc, expr)) {
 		return;
 	}
 	otype = check_autodereference(ctx, aexpr->loc, otype);
