@@ -5,4 +5,4 @@ tests/*
 !tests/*.ha
 !tests/run
 config.mk
-patch.*
+*.patch

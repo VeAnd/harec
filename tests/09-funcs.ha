@@ -281,8 +281,37 @@ fn optional_params() void = {
 	testmod::func(67);
 };
 
+type argpair = struct { x: int };
+
+fn argpick(a: argpair, b: argpair) int = a.x * 10 + b.x;
+
+fn argchange(p: *argpair) argpair = {
+	let old = *p;
+	p.x = 2;
+	return old;
+};
+
+// Arguments are evaluated from left to right: an aggregate argument must be
+// read before a later argument can modify it.
+fn argorder() void = {
+	let v = argpair { x = 1 };
+	assert(argpick(v, argchange(&v)) == 11);
+	assert(v.x == 2);
+	let a = [1, 2];
+	let f = &argsum;
+	assert(f(a, argmod(&a)) == 12);
+};
+
+fn argsum(a: [2]int, b: int) int = a[0] * 10 + a[1] + b - b;
+
+fn argmod(p: *[2]int) int = {
+	p[0] = 5;
+	return 0;
+};
+
 export fn main() void = {
 	assert(simple() == 69);
+	argorder();
 	pointers();
 	vaargs();
 	cvaargs();

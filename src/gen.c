@@ -1520,6 +1520,21 @@ gen_expr_call(struct gen_context *ctx, const struct expression *expr)
 		if (carg->value->result->size == 0) {
 			continue;
 		}
+		if (carg->next && carg->value->type == EXPR_ACCESS
+				&& type_is_aggregate(type_dealias(NULL,
+					carg->value->result))) {
+			// An aggregate argument read from existing storage is
+			// only an address; copy it now so that later arguments
+			// cannot change it (arguments evaluate left to right).
+			const struct type *atype = carg->value->result;
+			struct gen_value copy = mkgtemp(ctx, atype, "arg.%d");
+			struct qbe_value qcopy = mklval(ctx, &copy);
+			struct qbe_value asz = constl(atype->size);
+			enum qbe_instr aalloc = alloc_for_align(atype->align);
+			pushprei(ctx->current, &qcopy, aalloc, &asz, NULL);
+			gen_store(ctx, copy, arg);
+			arg = copy;
+		}
 		args = *next = xcalloc(1, sizeof(struct qbe_arguments));
 		if (carg->value->result->storage == STORAGE_NEVER) {
 			return gv_void;
