@@ -222,8 +222,22 @@ eval_binarithm(struct context *ctx,
 	case BIN_LSHIFT:
 		assert(type_is_integer(ctx, lvalue.result));
 		assert(type_is_integer(ctx, rvalue.result));
-		assert(!type_is_signed(ctx, rvalue.result));
-		uval = itrunc(ctx, lvalue.result, ulval) << itrunc(ctx, rvalue.result, urval);
+		if (type_is_signed(ctx, rvalue.result)) {
+			// počet posunů zadaný celočíselným literálem (např. "7 << 2")
+			// je znaménkový; záporný počet je chyba
+			int64_t count = itrunc(ctx, rvalue.result, irval);
+			if (count < 0) {
+				error(ctx, in->loc, NULL, "negative shift count");
+				return false;
+			}
+			urval = (uint64_t)count;
+		}
+		if (type_is_signed(ctx, lvalue.result)) {
+			ival = (int64_t)((uint64_t)itrunc(ctx, lvalue.result, ilval)
+				<< itrunc(ctx, rvalue.result, urval));
+		} else {
+			uval = itrunc(ctx, lvalue.result, ulval) << itrunc(ctx, rvalue.result, urval);
+		}
 		break;
 	case BIN_MINUS:
 		if (type_is_float(ctx, lvalue.result)) {
@@ -275,8 +289,22 @@ eval_binarithm(struct context *ctx,
 	case BIN_RSHIFT:
 		assert(type_is_integer(ctx, lvalue.result));
 		assert(type_is_integer(ctx, rvalue.result));
-		assert(!type_is_signed(ctx, rvalue.result));
-		uval = itrunc(ctx, lvalue.result, ulval) >> itrunc(ctx, rvalue.result, urval);
+		if (type_is_signed(ctx, rvalue.result)) {
+			// počet posunů zadaný celočíselným literálem (např. "7 << 2")
+			// je znaménkový; záporný počet je chyba
+			int64_t count = itrunc(ctx, rvalue.result, irval);
+			if (count < 0) {
+				error(ctx, in->loc, NULL, "negative shift count");
+				return false;
+			}
+			urval = (uint64_t)count;
+		}
+		if (type_is_signed(ctx, lvalue.result)) {
+			ival = (int64_t)itrunc(ctx, lvalue.result, ilval)
+				>> itrunc(ctx, rvalue.result, urval);
+		} else {
+			uval = itrunc(ctx, lvalue.result, ulval) >> itrunc(ctx, rvalue.result, urval);
+		}
 		break;
 	case BIN_TIMES:
 		if (type_is_float(ctx, lvalue.result)) {
